@@ -11,9 +11,10 @@ export function useAuth() {
   useEffect(() => {
     let mounted = true
 
-    const load = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (session && mounted) {
+    // Explicitly get session first — required for implicit flow to hydrate on load
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!mounted) return
+      if (session) {
         const c = await getCurrentClient()
         if (mounted) {
           setClient(c)
@@ -21,11 +22,11 @@ export function useAuth() {
         }
       }
       if (mounted) setLoading(false)
-    }
+    })
 
-    load()
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    // Also listen for future auth changes (login/logout)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (!mounted || event === 'INITIAL_SESSION') return
       if (session) {
         const c = await getCurrentClient()
         if (mounted) {
@@ -40,7 +41,11 @@ export function useAuth() {
     return () => { mounted = false; subscription.unsubscribe() }
   }, [])
 
-  const signOut = () => supabase.auth.signOut()
+  const signOut = async () => {
+    await supabase.auth.signOut()
+    localStorage.removeItem('aibs-sdos-auth')
+    window.location.href = '/auth'
+  }
 
   return { client, loading, isOwner, signOut }
 }

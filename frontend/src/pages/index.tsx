@@ -499,7 +499,7 @@ export function AuthPage() {
     const { error: e } = await supabase.auth.signInWithPassword({ email, password })
     setLoading(false)
     if (e) setError(e.message)
-    else navigate('/')
+    else window.location.href = '/'
   }
 
   const handleSignUp = async () => {
